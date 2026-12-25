@@ -85,23 +85,22 @@ def static_checks():
         "matplotlib>=3.9,<4","pyyaml>=6.0,<7","orjson>=3.10,<4"]
     assert {".cache/","tmp*/","__pycache__/","*.py[co]","runs/"} <= set((ROOT/".gitignore").read_text().splitlines())
     guide = (ROOT/"README.md").read_text()
-    for s in ("git add sentry_rl_ppo/ INDEPENDENT_PROJECT_REVIEW.md","--mode smoke","--mode formal",
-              "docker build","nohup","_bundle.tar.gz","demo_replay.html","demo_sentry.py",
-              "visual_before_after.png","untrained_step0.zip","40,320","evaluation_420s/",
-              "untrained_step0_420s","masked_random_420s","heuristic_420s","trained_420s",
-              "--duration 180 --total-timesteps 30720","Core Ultra 7 270K Plus","24 物理核",
-              "--n-envs 16 --duration 420","--total-timesteps 53760","53,760","80,640","1,344",
-              "20 Hz","19,740,000","274.17","MiB","端到端","explained_variance","entropy",
-              "DOCKER_BUILDKIT=1","docker save","gzip","docker load -i","git clone","--build-arg",
-              '--user "${HOST_UID}:${HOST_GID}"',"--init","--shm-size=2g","--tmpfs /tmp:rw,nosuid,size=4g",
-              "--pids-limit=4096","--ulimit nofile=65536:65536","systemd-inhibit","docker wait",
-              "docker logs -f","docker stats","docker pause","docker unpause","docker stop -t 15",
-              "docker rm","docker image rm","排障速查","PermissionError","overlay2","ToDesk","--n-envs 12"):
-        assert s in guide,s
-    blocks = guide.split("```bash\n")[1:]
+    blocks = [part.split("```",1)[0] for part in guide.split("```bash\n")[1:]]
     for block in blocks:
-        subprocess.run(["bash","-n"],input=block.split("```",1)[0],text=True,check=True)
-    print(f"Dockerfile/README PASS stages=2 mirror_args=6 cpu_only=ok nonroot=ok offline=ok bash_blocks={len(blocks)}")
+        subprocess.run(["bash","-n"],input=block,text=True,check=True)
+    commands = "\n".join(blocks)
+    for token in ("git clone","--branch sentry-rl-server","github.com/mayuanlong183246/sentry_tactic_RL.git",
+                  "DOCKER_BUILDKIT=1 docker build -f sentry_rl_ppo/Dockerfile","--build-arg GIT_COMMIT=",
+                  "--init","--shm-size=2g","--tmpfs /tmp:rw,nosuid,size=4g","--pids-limit=4096",
+                  "--ulimit nofile=65536:65536",'--user "$(id -u):$(id -g)"',"dst=/app/sentry_rl_ppo/runs",
+                  "--n-envs 16 --duration 420","--total-timesteps 53760",'--seeds "42 43 44"',"--test-episodes 24",
+                  "nohup systemd-inhibit","docker wait","docker logs -f","docker stats"):
+        assert token in commands,token
+    assert commands.index("--mode smoke") < commands.index("--mode formal")
+    for token in ("_bundle.tar.gz","demos/trained_420s/demo_replay.html","evaluation_420s/evaluation_summary.csv",
+                  "SERVER_RUN_MANIFEST.json","docker rm","docker image rm","常见问题","PermissionError","--n-envs 12"):
+        assert token in guide,token
+    print(f"Dockerfile/README PASS stages=2 mirror_args=6 cpu_only=ok nonroot=ok deploy=ok bash_blocks={len(blocks)}")
     assert os.access(ROOT/"run_server_pipeline.sh",os.X_OK)
     subprocess.run(["bash","-n",str(ROOT/"run_server_pipeline.sh")],check=True)
     files = context_files()
