@@ -178,7 +178,8 @@ class PracticeRequest(BaseModel):
 
 
 class ArenaService:
-    def __init__(self, sandbox="docker", submission_root=None, data_root=None, test_mode=False, workspace_registry=None):
+    def __init__(self, sandbox="docker", submission_root=None, data_root=None, test_mode=False, workspace_registry=None, battle_factory=None):
+        self.battle_factory = battle_factory or Battle
         self.sandbox = sandbox
         self.submission_root = Path(submission_root or data_path("submissions"))
         self.workspace_registry = Path(workspace_registry or data_path(".arena_host/workspaces.json"))
@@ -350,7 +351,7 @@ class ArenaService:
 
     def _run(self, match_id, red, blue, args, decks=None, free_team_strategies=None, skins=None):
         try:
-            with Battle(red,blue,args.seed,args.duration,args.map,self.sandbox,decks=decks,team_lineup=args.team_lineup,free_team_strategies=free_team_strategies,battle_settings=args.battle_settings) as battle:
+            with self.battle_factory(red,blue,args.seed,args.duration,args.map,self.sandbox,decks=decks,team_lineup=args.team_lineup,free_team_strategies=free_team_strategies,battle_settings=args.battle_settings) as battle:
                 battle.metadata["match_id"] = match_id
                 battle.metadata["save_mp4"] = args.save_mp4
                 if skins and any(skins.values()):
@@ -457,8 +458,8 @@ class ArenaService:
             self.thread.join(timeout=30)
 
 
-def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=False,workspace_registry=None):
-    service = ArenaService(sandbox,submission_root,data_root,test_mode,workspace_registry)
+def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=False,workspace_registry=None,battle_factory=None):
+    service = ArenaService(sandbox,submission_root,data_root,test_mode,workspace_registry,battle_factory)
     training = TrainingService(service.store.directory/"practice",workspace_registry,service.submission_root,sandbox,service.strategy_library)
     @asynccontextmanager
     async def lifespan(app):

@@ -2093,3 +2093,96 @@ mod field_2027_regression_tests;
 #[cfg(test)]
 #[path = "assembly_2027_regression_tests.rs"]
 mod assembly_2027_regression_tests;
+
+#[cfg(test)]
+mod decision_data_audit_tests {
+    use super::*;
+    fn setup() -> (Engine, usize) {
+        let m = Engine::new(42, 420.0, "rmuc2027").unwrap();
+        let i = m.robots.iter().position(|r| r.id == "red-7").unwrap();
+        (m, i)
+    }
+    #[test]
+    fn serde_defaults_are_explicit_and_required_fields_remain_required() {
+        let (m, i) = setup();
+        let mut encoded = serde_json::to_value(&m.robots[i]).unwrap();
+        for key in ["posture_enhanced", "posture_time", "posture_enhanced_time"] {
+            assert!(encoded.get(key).is_none(), "zero/false omitted by Robot serializer");
+        }
+        let decoded: Robot = serde_json::from_value(encoded.clone()).unwrap();
+        assert_eq!(decoded.posture_time, [0.0; 3]);
+        assert_eq!(decoded.posture_enhanced_time, [0.0; 3]);
+        assert!(!decoded.posture_enhanced);
+        encoded.as_object_mut().unwrap().remove("hp");
+        assert!(serde_json::from_value::<Robot>(encoded).is_err());
+    }
+    #[test]
+    fn cooling_settlement_max_then_ratio_and_heat_lock_boundaries() {
+        for (posture, multiplier, bonus, expected) in [
+            ("attack", 3.0, 75.0, 105.0), ("attack", 5.0, 75.0, 150.0),
+            ("defense", 5.0, 75.0, 50.0), ("move", 1.0, 0.0, 10.0),
+        ] {
+            let (mut m, i) = setup();
+            let r = &mut m.robots[i];
+            r.posture = posture.into(); r.cooling_rate = 30.0;
+            r.cooling_multiplier = multiplier; r.cooling_bonus = bonus; r.heat = 100.0;
+            m.settle_heat_power_2027(i);
+            assert!((m.robots[i].heat - (100.0-expected*0.1)).abs() < 1e-10);
+        }
+        for permanent in [false, true] {
+            let (mut m, i) = setup();
+            m.robots[i].heat = 0.5; m.robots[i].overheated = true;
+            m.robots[i].heat_permanent_lock = permanent;
+            m.settle_heat_power_2027(i);
+            assert_eq!(m.robots[i].heat, 0.0);
+            assert_eq!(m.robots[i].overheated, permanent);
+            assert_eq!(m.robots[i].heat_permanent_lock, permanent);
+        }
+        let (mut m, i) = setup();
+        m.robots[i].posture = "attack".into(); m.robots[i].posture_enhanced = true;
+        m.robots[i].heat = 10000.0; m.settle_heat_power_2027(i);
+        assert_eq!(m.robots[i].heat, 0.0, "enhanced attack has a separate no_heat effect");
+    }
+    #[test]
+    fn power_and_posture_budget_boundaries_follow_engine_order() {
+        let (mut m, i) = setup();
+        for (posture, elapsed, enhanced, expected) in [
+            ("move", 180.0, false, 150.0), ("move", 180.0001, false, 120.0),
+            ("move", 200.0, true, 200.0), ("attack", 180.0, false, 50.0),
+            ("defense", 180.1, true, 50.0),
+        ] {
+            m.robots[i].posture = posture.into();
+            let k = POSTURES.iter().position(|p| *p == posture).unwrap();
+            m.robots[i].posture_time[k] = elapsed; m.robots[i].posture_enhanced = enhanced;
+            assert_eq!(m.power_limit_2027(i), expected);
+        }
+        m.robots[i].power_boost_until = 100.0;
+        assert_eq!(m.power_limit_2027(i), 100.0, "max boost, cap, then posture reduction");
+        m.robots[i].posture = "attack".into(); m.robots[i].posture_enhanced = false;
+        m.robots[i].posture_time[0] = 180.0;
+        assert_eq!(m.posture_effect(&m.robots[i]).unwrap()["cooling_multiplier"], 3);
+        m.robots[i].posture_time[0] = 180.0001;
+        assert_eq!(m.posture_effect(&m.robots[i]).unwrap()["cooling_multiplier"], 2);
+        m.robots[i].posture_enhanced = true; m.robots[i].posture_enhanced_time[0] = 14.95;
+        m.after_step_2027(); assert!(!m.robots[i].posture_enhanced);
+    }
+    #[test]
+    fn actual_damage_uses_additive_defense_vulnerability_before_round_and_clamp() {
+        for (defense, vulnerability, damage, expected) in [
+            (0.5, 0.25, 20.0, 15.0), (0.99, 0.25, 100.0, 26.0),
+            (1.0, 0.0, 100.0, 0.0), (0.0, 1.0, 1000.0, 400.0),
+            (0.5, 0.25, 2.0, 2.0),
+        ] {
+            let (mut m, i) = setup();
+            m.tick = 2000;
+            m.robots[i].defense_buff = defense; m.robots[i].vulnerability = vulnerability;
+            let r = m.robots[i].clone();
+            let face = [r.x+r.chassis_size_m[0]/2.0, r.y, r.z+r.armor_center_z_m];
+            let p = Projectile { id: 1, source: "blue-4".into(), team: "blue".into(), role: "infantry".into(),
+                x: face[0]+0.2, y: face[1], z: face[2], vx: -25.0, vy: 0.0, vz: 0.0,
+                remaining: 1.0, damage, radius: 0.0084, deployed: false };
+            m.robot_hit_2027(i, &p, face[0], face[1], face[2]);
+            assert_eq!(m.robots[i].hp, 400.0-expected);
+        }
+    }
+}

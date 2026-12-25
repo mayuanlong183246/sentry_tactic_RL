@@ -7,6 +7,7 @@ from pathlib import Path
 import queue
 import subprocess
 import threading
+import time
 
 from .paths import ROOT
 DT = 0.05
@@ -48,8 +49,8 @@ class Match:
         # The reader must not retain Match itself: callers also use temporary
         # Match().observation(...) instances whose destructor closes the engine.
         self._reader = threading.Thread(target=self._read_output, args=(self.process.stdout, self._responses), daemon=True)
-        self._reader.start()
         try:
+            self._reader.start()
             self._frame = self._request({"op": "init", "seed": int(seed), "duration": duration, "map": map_name, "lineups": lineups, "battle_settings": battle_settings})
             self._static = {key: self._frame[key] for key in STATIC_FRAME_KEYS if key in self._frame}
             # The latest compact step's JSON, for callers that store frames without static fields.
@@ -115,16 +116,27 @@ class Match:
     def observation(self, team, slots=None):
         return self._request({"op": "observation", "team": team, "slots": slots})
 
-    def observations(self, viewers):
+    def observations(self, viewers, *, capture_timing=False):
         """Encoded observations for (team, slots) viewers in a single engine round trip.
 
         Returns each observation's controlled ids and its JSON line, which policies can
         receive as is instead of being decoded and encoded again.
         """
         with self.lock:
-            header = self._request({"op": "observations", "requests": [{"team": team, "slots": slots} for team, slots in viewers]})
+            requests = [{"team": team, "slots": slots} for team, slots in viewers]
+            requested = time.monotonic_ns() if capture_timing else None
+            header = self._request({"op": "observations", "capture_timing": capture_timing,
+                                   "requests": requests})
             # The engine builds every observation before replying, so the lines follow at once.
-            return header["controlled_ids"], [self._read_line() for _ in viewers]
+            lines = [self._read_line() for _ in requests]
+            if capture_timing:
+                generated = header.get("generated_monotonic_ns")
+                if (not isinstance(generated, list) or len(generated) != len(lines)
+                        or any(type(t) is not int or t < requested for t in generated)):
+                    raise RuntimeError("Engine does not provide valid observation generation timing; rebuild Rust")
+                return header["controlled_ids"], lines, [
+                    {"request_monotonic_ns": requested, "generated_monotonic_ns": t} for t in generated]
+            return header["controlled_ids"], lines
 
     def snapshot(self):
         return copy.deepcopy(self._frame)
@@ -139,13 +151,18 @@ class Match:
         if self.closed:
             return
         self.closed = True
-        self.process.stdin.close()
+        try:
+            self.process.stdin.close()
+        except BrokenPipeError:
+            # A failed request can leave bytes buffered after the engine exits.
+            pass
         try:
             self.process.wait(timeout=2)
         except subprocess.TimeoutExpired:
             self.process.kill()
             self.process.wait()
-        self._reader.join(timeout=2)
+        if self._reader.ident is not None:
+            self._reader.join(timeout=2)
         self.process.stdout.close()
 
     def __enter__(self):

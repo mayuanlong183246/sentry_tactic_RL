@@ -1,0 +1,28 @@
+{
+  "schema_version": "rmuc2027-action-points-v1",
+  "registry_version": "1.0",
+  "map_id": "rmuc2027",
+  "layout_id": "chapter4-2027-v1",
+  "coordinate_frame": "rmuc_2027_field",
+  "coordinate_unit": "m",
+  "actions": {
+    "A01": {"semantic_name": "争夺敌方前哨控制点", "target_type": "fixed_point", "target_key": "enemy_outpost_card", "zone": "opponent:outpost"},
+    "A02": {"semantic_name": "争夺敌方中央高地卡", "target_type": "fixed_point", "target_key": "enemy_central_card", "zone": "opponent:central"},
+    "A04": {"semantic_name": "前往敌方前哨战术位置", "target_type": "fixed_point", "target_key": "enemy_outpost_position", "zone": null},
+    "D01": {"semantic_name": "守住/夺回己方前哨卡", "target_type": "fixed_point", "target_key": "own_outpost_card", "zone": "own:outpost"},
+    "D02": {"semantic_name": "守住/夺回己方中央高地卡", "target_type": "fixed_point", "target_key": "own_central_card", "zone": "own:central"},
+    "D03": {"semantic_name": "前往己方前哨战术位置", "target_type": "fixed_point", "target_key": "own_outpost_position", "zone": null},
+    "D04": {"semantic_name": "防守己方堡垒卡", "target_type": "fixed_point", "target_key": "own_fortress_card", "zone": "own:fortress", "conditional": true},
+    "M01": {"semantic_name": "转移至中央战术位置", "target_type": "fixed_point", "target_key": "central_position", "zone": null},
+    "M02": {"semantic_name": "转移至备用战术位置", "target_type": "fixed_point", "target_key": "alternate_position", "zone": null},
+    "M04": {"semantic_name": "前往队友支援位置", "target_type": "dynamic", "target_key": "teammate_support", "provider_status": "NOT_IMPLEMENTED"},
+    "R01": {"semantic_name": "前往己方补给区（回血+补弹）", "target_type": "fixed_point", "target_key": "own_supply", "zone": "own:supply"},
+    "R02": {"semantic_name": "前往己方前哨恢复点（条件回血）", "target_type": "fixed_point", "target_key": "own_outpost_recovery", "zone": null, "conditional": true}
+  },
+  "points": {
+    "A01": {"red": null, "blue": null}, "A02": {"red": null, "blue": null}, "A04": {"red": null, "blue": null},
+    "D01": {"red": null, "blue": null}, "D02": {"red": null, "blue": null}, "D03": {"red": null, "blue": null}, "D04": {"red": null, "blue": null},
+    "M01": {"red": null, "blue": null}, "M02": {"red": null, "blue": null},
+    "R01": {"red": null, "blue": null}, "R02": {"red": null, "blue": null}
+  }
+}

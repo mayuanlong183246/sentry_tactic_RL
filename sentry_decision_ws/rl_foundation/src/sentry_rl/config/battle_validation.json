@@ -1,0 +1,20 @@
+{
+  "scope": "isolated_battle_observation_validation",
+  "version": "rmuc2027-observation-course-v1",
+  "map": "rmuc2027",
+  "frame_id": "rmuc_2027_field",
+  "layout_revision": "chapter4-2027-v1",
+  "targets": {
+    "course_a": {"red": [24.7, 8.85], "blue": [3.3, 6.15]},
+    "course_b": {"red": [23.75, 8.85], "blue": [4.25, 6.15]},
+    "course_c": {"red": [23.6, 9.8], "blue": [4.4, 5.2]}
+  },
+  "actions": [
+    {"action_id": "validation_course_a", "semantic_name": "Validation checkpoint A", "port": "navigation", "verb": "navigate", "target_key": "course_a", "max_ticks": 160},
+    {"action_id": "validation_course_b", "semantic_name": "Validation checkpoint B", "port": "navigation", "verb": "navigate", "target_key": "course_b", "max_ticks": 160},
+    {"action_id": "validation_course_c", "semantic_name": "Validation checkpoint C", "port": "navigation", "verb": "navigate", "target_key": "course_c", "max_ticks": 160},
+    {"action_id": "validation_hold", "semantic_name": "Validation stationary observation", "port": "navigation", "verb": "hold"},
+    {"action_id": "validation_defense", "semantic_name": "Read back defensive mobility posture", "port": "posture", "verb": "defense"},
+    {"action_id": "validation_mechanism_hold", "semantic_name": "Probe stationary mechanism capability", "port": "mechanism", "verb": "hold"}
+  ]
+}

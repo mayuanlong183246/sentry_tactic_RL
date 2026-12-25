@@ -25,8 +25,16 @@ def verify_replay(path):
     if meta.get("battle_settings"):
         options["battle_settings"] = meta["battle_settings"]
     match = ReplayEngine(meta["seed"], meta["duration"], meta["map"], **options)
+    try:
+        return _verify_frames(match, replay)
+    finally:
+        if hasattr(match, "close"):
+            match.close()
+
+
+def _verify_frames(match, replay):
+    meta = replay["metadata"]
     if replay["format"] in ("rmuc-replay-v2", "rmuc-replay-v3", "rmuc-replay-v4") and meta.get("engine_hash") != match.snapshot().get("engine_hash"):
-        match.close()
         raise ValueError("Replay was recorded with a different Rust engine build")
     if len(replay["frames"]) != len(replay["actions"]) + 1:
         raise ValueError("Frame/action count mismatch")
@@ -47,12 +55,10 @@ def verify_replay(path):
             frame = match.snapshot()
         if canonical(frame) != canonical(replay["frames"][i]):
             raise ValueError(f"Replay diverges at tick {i}")
-    if match.digest() != replay["result"]["digest"]:
+    digest = match.digest()
+    if digest != replay["result"]["digest"]:
         raise ValueError("Final digest mismatch")
-    result = {"verified_ticks": len(replay["actions"]), "digest": match.digest(), "winner": match.winner}
-    if hasattr(match, "close"):
-        match.close()
-    return result
+    return {"verified_ticks": len(replay["actions"]), "digest": digest, "winner": match.winner}
 
 
 def main():

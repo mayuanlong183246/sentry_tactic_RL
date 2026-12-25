@@ -1,0 +1,227 @@
+{
+  "schema_version": "rmuc2027-action-points-v1",
+  "registry_version": "1.0",
+  "map_id": "rmuc2027",
+  "layout_id": "chapter4-2027-v1",
+  "coordinate_frame": "rmuc_2027_field",
+  "coordinate_unit": "m",
+  "actions": {
+    "A01": {
+      "semantic_name": "争夺敌方前哨控制点",
+      "target_type": "fixed_point",
+      "target_key": "enemy_outpost_card",
+      "zone": "opponent:outpost"
+    },
+    "A02": {
+      "semantic_name": "争夺敌方中央高地卡",
+      "target_type": "fixed_point",
+      "target_key": "enemy_central_card",
+      "zone": "opponent:central"
+    },
+    "A04": {
+      "semantic_name": "前往敌方前哨战术位置",
+      "target_type": "fixed_point",
+      "target_key": "enemy_outpost_position",
+      "zone": null
+    },
+    "D01": {
+      "semantic_name": "守住/夺回己方前哨卡",
+      "target_type": "fixed_point",
+      "target_key": "own_outpost_card",
+      "zone": "own:outpost"
+    },
+    "D02": {
+      "semantic_name": "守住/夺回己方中央高地卡",
+      "target_type": "fixed_point",
+      "target_key": "own_central_card",
+      "zone": "own:central"
+    },
+    "D03": {
+      "semantic_name": "前往己方前哨战术位置",
+      "target_type": "fixed_point",
+      "target_key": "own_outpost_position",
+      "zone": null
+    },
+    "D04": {
+      "semantic_name": "防守己方堡垒卡",
+      "target_type": "fixed_point",
+      "target_key": "own_fortress_card",
+      "zone": "own:fortress",
+      "conditional": true
+    },
+    "M01": {
+      "semantic_name": "转移至中央战术位置",
+      "target_type": "fixed_point",
+      "target_key": "central_position",
+      "zone": null
+    },
+    "M02": {
+      "semantic_name": "转移至备用战术位置",
+      "target_type": "fixed_point",
+      "target_key": "alternate_position",
+      "zone": null
+    },
+    "M04": {
+      "semantic_name": "前往队友支援位置",
+      "target_type": "dynamic",
+      "target_key": "teammate_support",
+      "provider_status": "NOT_IMPLEMENTED"
+    },
+    "R01": {
+      "semantic_name": "前往己方补给区（回血+补弹）",
+      "target_type": "fixed_point",
+      "target_key": "own_supply",
+      "zone": "own:supply"
+    },
+    "R02": {
+      "semantic_name": "前往己方前哨恢复点（条件回血）",
+      "target_type": "fixed_point",
+      "target_key": "own_outpost_recovery",
+      "zone": null,
+      "conditional": true
+    }
+  },
+  "points": {
+    "A01": {
+      "red": {
+        "x": 13.98,
+        "y": 11.25,
+        "yaw_rad": null
+      },
+      "blue": {
+        "x": 14.05,
+        "y": 3.6,
+        "yaw_rad": null
+      }
+    },
+    "A02": {
+      "red": {
+        "x": 10.8,
+        "y": 7.59,
+        "yaw_rad": null
+      },
+      "blue": {
+        "x": 17.31,
+        "y": 7.3,
+        "yaw_rad": null
+      }
+    },
+    "A04": {
+      "red": {
+        "x": 14.16,
+        "y": 3.97,
+        "yaw_rad": null
+      },
+      "blue": {
+        "x": 14.02,
+        "y": 11.03,
+        "yaw_rad": null
+      }
+    },
+    "D01": {
+      "red": {
+        "x": 15.41,
+        "y": 3.75,
+        "yaw_rad": null
+      },
+      "blue": {
+        "x": 12.96,
+        "y": 11.54,
+        "yaw_rad": null
+      }
+    },
+    "D02": {
+      "red": {
+        "x": 17.31,
+        "y": 7.26,
+        "yaw_rad": null
+      },
+      "blue": {
+        "x": 10.76,
+        "y": 7.66,
+        "yaw_rad": null
+      }
+    },
+    "D03": {
+      "red": {
+        "x": 16.51,
+        "y": 10.52,
+        "yaw_rad": null
+      },
+      "blue": {
+        "x": 11.5,
+        "y": 4.45,
+        "yaw_rad": null
+      }
+    },
+    "D04": {
+      "red": {
+        "x": 23.5,
+        "y": 4.74,
+        "yaw_rad": null
+      },
+      "blue": {
+        "x": 4.43,
+        "y": 10.48,
+        "yaw_rad": null
+      }
+    },
+    "M01": {
+      "red": {
+        "x": 11.53,
+        "y": 14.22,
+        "yaw_rad": null
+      },
+      "blue": {
+        "x": 16.54,
+        "y": 1.0,
+        "yaw_rad": null
+      }
+    },
+    "M02": {
+      "red": {
+        "x": 17.64,
+        "y": 0.89,
+        "yaw_rad": null
+      },
+      "blue": {
+        "x": 10.07,
+        "y": 14.22,
+        "yaw_rad": null
+      }
+    },
+    "R01": {
+      "red": {
+        "x": 26.72,
+        "y": 2.21,
+        "yaw_rad": null
+      },
+      "blue": {
+        "x": 1.28,
+        "y": 12.79,
+        "yaw_rad": null
+      }
+    },
+    "R02": {
+      "red": {
+        "x": 17.02,
+        "y": 4.45,
+        "yaw_rad": null
+      },
+      "blue": {
+        "x": 10.98,
+        "y": 10.55,
+        "yaw_rad": null
+      }
+    }
+  },
+  "config_version": 4,
+  "state": "active",
+  "created_at": "2026-12-11T07:48:57.912708+00:00",
+  "updated_at": "2026-12-13T06:47:02.434806+00:00",
+  "validation": {
+    "configured": 22,
+    "required": 22,
+    "complete": true
+  }
+}

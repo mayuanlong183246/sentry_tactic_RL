@@ -1,0 +1,24 @@
+{
+  "version": "policy-v1.0",
+  "owner_status": "OWNER_APPROVED",
+  "approved_at": "2026-12-13",
+  "normalization": "identity-v1",
+  "self_fields": [
+    "data.robots[7].position.x", "data.robots[7].position.y",
+    ["data.self_hp", "data.self_max_hp"], "data.buffer_energy_j", "data.sentry.posture_enhanced",
+    "data.sentry.attack_remaining_s", "data.sentry.defence_remaining_s", "data.sentry.move_remaining_s",
+    "data.sentry.enhanced_attack_remaining_s", "data.sentry.enhanced_defence_remaining_s",
+    "data.sentry.enhanced_move_remaining_s", null, null, null
+  ],
+  "reward": {
+    "enabled": true,
+    "control_coefficient": 1.0,
+    "hp_coefficient": 0.5,
+    "hp_unit": 1000,
+    "switch_penalty": -0.5,
+    "q_transitions": {
+      "own": {"0->1": -0.25, "0->2": -1.0, "1->0": 0.25, "1->2": -0.75, "2->0": 1.0, "2->1": 0.75},
+      "enemy": {"0->1": -0.25, "0->2": -1.0, "1->0": 0.25, "1->2": -0.75, "2->0": 1.0, "2->1": 0.75}
+    }
+  }
+}

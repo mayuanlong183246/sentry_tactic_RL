@@ -6,6 +6,8 @@ mod rulebook;
 mod penalties;
 mod season2027;
 mod physics;
+#[cfg(feature = "nav-lab")]
+pub mod nav_lab;
 mod pickup;
 mod structures;
 mod vision;

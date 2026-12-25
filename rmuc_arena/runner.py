@@ -98,8 +98,9 @@ class FrameLog(Sequence):
 
 class EncodedObservation:
     """An engine observation line forwarded to a policy without decoding it."""
-    def __init__(self, payload, controlled_ids, has_messages):
+    def __init__(self, payload, controlled_ids, has_messages, timing=None):
         self.payload, self.controlled_ids, self.has_messages = payload, controlled_ids, has_messages
+        self.timing = timing
 
 
 class Policy:
@@ -147,9 +148,9 @@ class Policy:
         except BaseException:
             self.temp.cleanup()
             raise
-        threading.Thread(target=self._read_output, daemon=True).start()
-        threading.Thread(target=self._read_errors, daemon=True).start()
         try:
+            threading.Thread(target=self._read_output, daemon=True).start()
+            threading.Thread(target=self._read_errors, daemon=True).start()
             ready_until = min(time.monotonic() + STARTUP_LIMIT[sandbox], deadline or float("inf"))
             while True:
                 remaining = ready_until - time.monotonic()
@@ -303,7 +304,9 @@ class Policy:
 
 
 class Battle:
-    def __init__(self, red, blue, seed=42, duration=420, map_name=None, sandbox="docker", timeout=0.2, deadline=None, stop_event=None, decks=None, team_lineup=None, practice_lineup=False, free_team_strategies=None, battle_settings=None):
+    def __init__(self, red, blue, seed=42, duration=420, map_name=None, sandbox="docker", timeout=0.2, deadline=None, stop_event=None, decks=None, team_lineup=None, practice_lineup=False, free_team_strategies=None, battle_settings=None, policy_factory=None):
+        # Optional host instrumentation; the default worker/protocol is unchanged.
+        policy_factory = policy_factory or Policy
         # The field follows the strategies' rules season unless the caller names it.
         if map_name is None:
             from .submissions import manifest_season
@@ -358,7 +361,7 @@ class Battle:
                     for slot, path, digest in deck_policies[team]:
                         if self.cancelled():
                             raise TimeoutError("Practice development window ended")
-                        policy = Policy(path, seed*100+(0 if team == "red" else 10000)+(slot or 0), sandbox, timeout, expected_digest=digest,
+                        policy = policy_factory(path, seed*100+(0 if team == "red" else 10000)+(slot or 0), sandbox, timeout, expected_digest=digest,
                                         deadline=deadline,stop_event=stop_event,dynamic_messages=True)
                         self.policies.append((team,None if slot is None else [slot],policy))
                     continue
@@ -376,7 +379,7 @@ class Battle:
                     if self.cancelled():
                         raise TimeoutError("Practice development window ended")
                     slots = None if manifest["mode"] == "team" else [int(key)]
-                    policy = Policy(path, seed * 100 + (0 if team == "red" else 10) + (int(key) if slots else 0), sandbox, timeout,
+                    policy = policy_factory(path, seed * 100 + (0 if team == "red" else 10) + (int(key) if slots else 0), sandbox, timeout,
                                     expected_digest=manifest["hashes"][manifest["entries"][key]],deadline=deadline,stop_event=stop_event)
                     self.policies.append((team, slots, policy))
         except BaseException:
@@ -403,14 +406,19 @@ class Battle:
 
     def encoded_observations(self, policies):
         """The same observations as `observation`, fetched together and left encoded."""
-        controlled, lines = self.match.observations([(team, slots) for team, slots, _ in policies])
+        viewers = [(team, slots) for team, slots, _ in policies]
+        if getattr(self, "capture_observation_timing", False):
+            controlled, lines, timings = self.match.observations(viewers, capture_timing=True)
+        else:
+            controlled, lines = self.match.observations(viewers)
+            timings = [None] * len(lines)
         encoded = []
-        for (team, _, _), ids, line in zip(policies, controlled, lines):
+        for (team, _), ids, line, timing in zip(viewers, controlled, lines, timings, strict=True):
             inboxes = {slot: self.communication.inboxes[team][slot] for slot in ids}
             messages = [message for inbox in inboxes.values() for message in inbox]
             # Append both keys last, in the order `observation` adds them.
             tail = ',"message_inboxes":' + json.dumps(inboxes, allow_nan=False, separators=(",", ":")) + ',"messages":' + json.dumps(messages, allow_nan=False, separators=(",", ":"))
-            encoded.append(EncodedObservation(line.rstrip(b"\n")[:-1] + tail.encode() + b"}\n", ids, True))
+            encoded.append(EncodedObservation(line.rstrip(b"\n")[:-1] + tail.encode() + b"}\n", ids, True, timing))
         return encoded
 
     def step(self):
@@ -497,13 +505,24 @@ class Battle:
     def close(self):
         if self.closed:
             return
-        self._digest_cache = self.match.digest()
         self.closed = True
-        self.pool.shutdown(wait=True, cancel_futures=True)
-        if self.policies:
-            with ThreadPoolExecutor(max_workers=12) as pool:
-                list(pool.map(lambda item: item[2].close(), self.policies))
-        self.match.close()
+        try:
+            self._digest_cache = self.match.digest()
+        except BaseException:
+            # Without a digest no replay can be finalized. Release its temporary spool.
+            self.frames.file.close()
+            raise
+        finally:
+            try:
+                self.pool.shutdown(wait=True, cancel_futures=True)
+                if self.policies:
+                    with ThreadPoolExecutor(max_workers=12) as pool:
+                        # Submit every cleanup before propagating any worker error.
+                        futures = [pool.submit(policy.close) for _, _, policy in self.policies]
+                        for future in futures:
+                            future.result()
+            finally:
+                self.match.close()
 
     def __enter__(self):
         return self

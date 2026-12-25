@@ -2,6 +2,19 @@ use rmuc_sim::{config, Engine};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
 
+// Same-host transport metadata only. Never part of a strategy observation or replay.
+fn monotonic_ns() -> Result<u64, String> {
+    #[repr(C)]
+    struct Timespec { tv_sec: std::os::raw::c_long, tv_nsec: std::os::raw::c_long }
+    extern "C" { fn clock_gettime(clock: std::os::raw::c_int, t: *mut Timespec) -> std::os::raw::c_int; }
+    let mut t = Timespec { tv_sec: 0, tv_nsec: 0 };
+    // Linux CLOCK_MONOTONIC = 1. This adapter contract is same-host Linux only.
+    if unsafe { clock_gettime(1, &mut t) } != 0 {
+        return Err(io::Error::last_os_error().to_string());
+    }
+    Ok(t.tv_sec as u64 * 1_000_000_000 + t.tv_nsec as u64)
+}
+
 /// The team and optional robot slots an observation request is for.
 fn viewer(request: &Value) -> Result<(&str, Option<Vec<u32>>), String> {
     let team = request["team"]
@@ -94,13 +107,20 @@ fn main() {
                     // One round trip for every policy: a header with each observation's
                     // controlled ids, then one raw observation line per request.
                     let mut controlled = Vec::new();
+                    let timed = request["capture_timing"] == true;
+                    let mut generated = Vec::new();
                     for item in request["requests"].as_array().ok_or("requests required")? {
                         let (team, slots) = viewer(item)?;
+                        // Capture before constructing this viewer's fresh dynamic observation.
+                        // Serialization and all subsequent queues are included in its age.
+                        if timed { generated.push(monotonic_ns()?); }
                         let observation = e.observation_without_arena(team, slots.as_deref());
                         controlled.push(observation["controlled_ids"].clone());
                         extra.push(encode_with(&observation, &[("arena", &arena_json)])?);
                     }
-                    Ok(json!({"controlled_ids": controlled}))
+                    let mut header = json!({"controlled_ids": controlled});
+                    if timed { header["generated_monotonic_ns"] = json!(generated); }
+                    Ok(header)
                 }
                 "digest" => Ok(json!({"digest":e.digest()})),
                 "observation" => {
